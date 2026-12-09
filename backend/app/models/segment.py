@@ -22,6 +22,9 @@ class Segment(Base):
     script_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     audio_file: Mapped[str | None] = mapped_column(Text, nullable=True)
     chapter_title: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # 动画引擎(Remotion)的分镜:这一段用哪个画面模板、填什么内容,JSON 文本。
+    # 为空时默认用该段配图 + 运镜。
+    scene_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 

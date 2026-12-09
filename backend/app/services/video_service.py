@@ -189,7 +189,7 @@ class VideoService:
                     else:
                         segment_texts.append(segment.content)
 
-            if not image_paths:
+            if not image_paths and project.video_template != "remotion":
                 raise ValueError("No images available for video composition")
 
             # --- Inject intro/outro ---
@@ -236,55 +236,67 @@ class VideoService:
             per_line = chars_per_line(sub_font_size, frame_w, SUBTITLE_SIDE_MARGIN)
             max_lines = max(1, settings.subtitles.max_lines)
 
-            # Try ASR-based precise subtitles
-            asr_srt_path = None
-            if effective_subtitle_enabled:
-                from .asr_service import transcribe_and_generate_srt
-                asr_srt_dir = Path(settings.storage.base_dir) / "subtitles" / project_id
-                asr_srt_dir.mkdir(parents=True, exist_ok=True)
-                # 字幕文字用口播稿(TTS 念的原文),ASR 只提供时间轴 —— 否则
-                # Whisper 的同音词错误(骨龄→古灵)会直接进成片。segment_texts
-                # 此时已按播放顺序排好,片头/片尾也在里面。
-                asr_srt_path = await transcribe_and_generate_srt(
-                    audio_path=Path(audio.file_path),
-                    output_path=asr_srt_dir / "asr_subtitles.srt",
-                    max_chars_per_line=max(per_line, per_line * max_lines - 2),
-                    reference_texts=[clean_script_for_tts(t) for t in segment_texts],
+            if project.video_template == "remotion":
+                # 动画引擎:按每段分镜渲染,字幕由渲染器逐字高亮,不走 ASR
+                from . import remotion_service
+                props = await remotion_service.project_props(
+                    db, project, subtitles=effective_subtitle_enabled, aspect_ratio=effective_aspect_ratio,
                 )
+                await remotion_service.render_video(props, output_path, crf=settings.output.video_quality.crf)
+                segment_texts = [seg["text"] for seg in props["segments"]]
+                actual_durations = [seg["duration"] for seg in props["segments"]]
+                has_segment_durations = True
+                w, h = props["width"], props["height"]
+            else:
+                # Try ASR-based precise subtitles
+                asr_srt_path = None
+                if effective_subtitle_enabled:
+                    from .asr_service import transcribe_and_generate_srt
+                    asr_srt_dir = Path(settings.storage.base_dir) / "subtitles" / project_id
+                    asr_srt_dir.mkdir(parents=True, exist_ok=True)
+                    # 字幕文字用口播稿(TTS 念的原文),ASR 只提供时间轴 —— 否则
+                    # Whisper 的同音词错误(骨龄→古灵)会直接进成片。segment_texts
+                    # 此时已按播放顺序排好,片头/片尾也在里面。
+                    asr_srt_path = await transcribe_and_generate_srt(
+                        audio_path=Path(audio.file_path),
+                        output_path=asr_srt_dir / "asr_subtitles.srt",
+                        max_chars_per_line=max(per_line, per_line * max_lines - 2),
+                        reference_texts=[clean_script_for_tts(t) for t in segment_texts],
+                    )
 
-            # Compose video
-            composer = VideoComposer()
-            await composer.compose(
-                image_paths=image_paths,
-                audio_path=Path(audio.file_path),
-                segments=segment_texts,
-                output_path=output_path,
-                aspect_ratio=effective_aspect_ratio,
-                template_name=project.video_template,
-                audio_duration=audio.duration,
-                segment_durations=actual_durations if has_segment_durations else None,
-                subtitle_config={
-                    "enabled": effective_subtitle_enabled,
-                    "font_size": getattr(project, "subtitle_font_size", 18),
-                    "font_color": getattr(project, "subtitle_font_color", "#FFFFFF"),
-                    "outline_width": getattr(project, "subtitle_outline_width", 1),
-                    "margin_bottom": getattr(project, "subtitle_margin_bottom", 30),
-                    "max_chars_per_line": per_line,
-                    "max_lines": max_lines,
-                },
-                video_quality={
-                    "crf": settings.output.video_quality.crf,
-                    "preset": settings.output.video_quality.preset,
-                    "codec": settings.output.video_quality.codec,
-                    "audio_codec": settings.output.video_quality.audio_codec,
-                    "fps": settings.output.video_quality.fps,
-                },
-                external_srt_path=asr_srt_path,
-            )
+                # Compose video
+                composer = VideoComposer()
+                await composer.compose(
+                    image_paths=image_paths,
+                    audio_path=Path(audio.file_path),
+                    segments=segment_texts,
+                    output_path=output_path,
+                    aspect_ratio=effective_aspect_ratio,
+                    template_name=project.video_template,
+                    audio_duration=audio.duration,
+                    segment_durations=actual_durations if has_segment_durations else None,
+                    subtitle_config={
+                        "enabled": effective_subtitle_enabled,
+                        "font_size": getattr(project, "subtitle_font_size", 18),
+                        "font_color": getattr(project, "subtitle_font_color", "#FFFFFF"),
+                        "outline_width": getattr(project, "subtitle_outline_width", 1),
+                        "margin_bottom": getattr(project, "subtitle_margin_bottom", 30),
+                        "max_chars_per_line": per_line,
+                        "max_lines": max_lines,
+                    },
+                    video_quality={
+                        "crf": settings.output.video_quality.crf,
+                        "preset": settings.output.video_quality.preset,
+                        "codec": settings.output.video_quality.codec,
+                        "audio_codec": settings.output.video_quality.audio_codec,
+                        "fps": settings.output.video_quality.fps,
+                    },
+                    external_srt_path=asr_srt_path,
+                )
+                w, h = composer.image_processor.get_resolution(effective_aspect_ratio)
 
             # Get file size
             file_size = output_path.stat().st_size if output_path.exists() else 0
-            w, h = composer.image_processor.get_resolution(effective_aspect_ratio)
 
             # 当竖屏合成启用时，独立生成 SRT 字幕文件供步骤 8 使用
             subtitle_file_path = None
