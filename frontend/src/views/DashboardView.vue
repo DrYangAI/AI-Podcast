@@ -366,6 +366,7 @@ function getStatusLabel(status: string) {
           <el-select v-model="newProject.video_template">
             <el-option label="幻灯片" value="slideshow" />
             <el-option label="Ken Burns" value="kenburns" />
+            <el-option label="动画引擎(数据图表、要点动画)" value="remotion" />
           </el-select>
         </el-form-item>
         <el-form-item v-if="createMode !== 'ppt'" label="图片文字">

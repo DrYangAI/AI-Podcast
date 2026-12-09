@@ -1,0 +1,20 @@
+{
+  "name": "ai-podcast-renderer",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Remotion 渲染器:把分镜表(props JSON)渲染成动画视频",
+  "scripts": {
+    "studio": "remotion studio --public-dir ../backend/data",
+    "render": "remotion render Episode --public-dir ../backend/data"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "typescript": "5.8.3"
+  }
+}
