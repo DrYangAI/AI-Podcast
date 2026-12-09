@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..database import get_db
 from ..models import ImageAsset, Project, Segment
 from ..services import remotion_service
+from ..services.scene_art_service import ensure_project_art, make_art
 from ..services.scene_planner_service import plan_scenes
 
 logger = logging.getLogger(__name__)
@@ -78,9 +79,31 @@ class PlanPayload(BaseModel):
 @router.post("/projects/{project_id}/scenes/plan")
 async def plan(project_id: str, payload: PlanPayload):
     try:
-        return await plan_scenes(project_id, overwrite=payload.overwrite)
+        result = await plan_scenes(project_id, overwrite=payload.overwrite)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    # 机制图解段落接着生成插画底图;失败不影响其他分镜
+    try:
+        result["art"] = await ensure_project_art(project_id)
+    except Exception as e:  # noqa: BLE001
+        result["art_error"] = str(e)
+    return result
+
+
+class ArtPayload(BaseModel):
+    regenerate_image: bool = True
+
+
+@router.post("/projects/{project_id}/segments/{segment_id}/scene/art")
+async def make_scene_art(project_id: str, segment_id: str, payload: ArtPayload):
+    """机制图解:重新生成插画(或只重新定位标注)"""
+    try:
+        scene = await make_art(project_id, segment_id, regenerate_image=payload.regenerate_image)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"插画生成失败:{e}")
+    return {"scene": scene}
 
 
 @router.post("/projects/{project_id}/segments/{segment_id}/scene/preview")

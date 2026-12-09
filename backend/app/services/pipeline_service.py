@@ -193,8 +193,11 @@ class PipelineService:
     async def _run_scene_planning(self, project_id: str,
                                    provider_overrides: dict[str, str] | None = None):
         # 只补还没有分镜的段落,保留用户在分镜页手动改过的内容
+        from .scene_art_service import ensure_project_art
         from .scene_planner_service import plan_scenes
         await plan_scenes(project_id, overwrite=False)
+        # 机制图解段落:生成插画底图并自动定位标注
+        await ensure_project_art(project_id)
 
     async def _run_video_composition(self, project_id: str,
                                       provider_overrides: dict[str, str] | None = None):

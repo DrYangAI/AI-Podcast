@@ -17,6 +17,13 @@ const TYPES: { type: SceneType; label: string }[] = [
   { type: 'bars', label: '柱状图' },
   { type: 'stat', label: '关键数字(圆环)' },
   { type: 'bullets', label: '要点逐条出现' },
+  { type: 'diagram', label: '机制图解(插画 + 动态标注)' },
+]
+const MARK_KINDS = [
+  { value: 'point', label: '圈出并标注' },
+  { value: 'arrow', label: '箭头(从 A 指向 B)' },
+  { value: 'flow', label: '粒子流动(从 A 流向 B)' },
+  { value: 'zoom', label: '镜头推近' },
 ]
 const MOTIONS = [
   { value: 'zoom-in', label: '缓慢推近' },
@@ -39,10 +46,11 @@ function blank(type: SceneType, text: string): Scene {
     case 'bars': return { type, kicker: '', heading: first, unit: '', decimals: 0, items: [{ label: '', value: 0, cue: '' }, { label: '', value: 0, cue: '' }] }
     case 'stat': return { type, kicker: '', heading: first, value: 0, decimals: 0, suffix: '%', caption: '' }
     case 'bullets': return { type, kicker: '', heading: first, items: [{ text: '', cue: '' }] }
+    case 'diagram': return { type, kicker: '', heading: first, art_prompt: '', marks: [{ kind: 'point', target: '', text: '', cue: '' }] }
   }
 }
 
-type Row = SceneSegment & { draft: Scene; dirty: boolean; previewUrl: string | null; previewing: boolean; saving: boolean }
+type Row = SceneSegment & { draft: Scene; dirty: boolean; previewUrl: string | null; previewing: boolean; saving: boolean; drawing: boolean }
 const rows = ref<Row[]>([])
 const engine = ref('slideshow')
 const loading = ref(false)
@@ -60,6 +68,7 @@ async function load() {
       previewUrl: null,
       previewing: false,
       saving: false,
+      drawing: false,
     })) as Row[]
   } finally {
     loading.value = false
@@ -95,11 +104,36 @@ async function save(row: Row) {
     await scenesApi.save(projectId.value, row.id, toSave(row))
     row.scene = toSave(row)
     row.dirty = false
+    if (row.draft.type === 'diagram') {
+      // 没有插画就生成;已有插画就按新的标注重新定位
+      await drawArt(row, !row.draft.art)
+      return
+    }
     await preview(row)
   } catch (e: any) {
     ElMessage.error(e?.response?.data?.detail || '保存失败')
   } finally {
     row.saving = false
+  }
+}
+
+async function drawArt(row: Row, regenerate: boolean) {
+  if (row.dirty) {
+    await scenesApi.save(projectId.value, row.id, row.draft)
+    row.dirty = false
+  }
+  row.drawing = true
+  const before = ((row.draft.marks as any[]) || []).length
+  try {
+    const { data } = await scenesApi.art(projectId.value, row.id, regenerate)
+    row.scene = data.scene
+    row.draft = JSON.parse(JSON.stringify(data.scene))
+    if (((row.draft.marks as any[]) || []).length < before) ElMessage.warning('有的标注在图里没找到位置,已去掉')
+    await preview(row)
+  } catch (e: any) {
+    ElMessage.error(e?.response?.data?.detail || '插画生成失败')
+  } finally {
+    row.drawing = false
   }
 }
 
@@ -185,8 +219,10 @@ onMounted(load)
         <!-- 左:预览 -->
         <div style="width: 384px; flex-shrink: 0;">
           <div style="width: 384px; height: 216px; background: #f2f3f5; border-radius: 6px; overflow: hidden; position: relative;"
-               v-loading="row.previewing">
+               v-loading="row.previewing || row.drawing" :element-loading-text="row.drawing ? '正在画插画…' : ''">
             <img v-if="row.previewUrl" :src="row.previewUrl" style="width: 100%; height: 100%; object-fit: cover;" />
+            <img v-else-if="row.draft.type === 'diagram' && row.draft.art" :src="`/data/${row.draft.art}`"
+                 style="width: 100%; height: 100%; object-fit: cover; opacity: 0.85;" />
             <img v-else-if="row.draft.type === 'slide' && row.image_url" :src="row.image_url"
                  style="width: 100%; height: 100%; object-fit: contain; opacity: 0.85;" />
             <div v-else style="height: 100%; display: flex; align-items: center; justify-content: center; color: #909399;">
@@ -238,7 +274,7 @@ onMounted(load)
               <el-form-item label="副标题"><el-input v-model="row.draft.subtitle" placeholder="可选" /></el-form-item>
             </template>
 
-            <template v-if="['compare', 'bars', 'stat', 'bullets'].includes(row.draft.type)">
+            <template v-if="['compare', 'bars', 'stat', 'bullets', 'diagram'].includes(row.draft.type)">
               <el-form-item label="标题"><el-input v-model="row.draft.heading" /></el-form-item>
             </template>
 
@@ -298,6 +334,37 @@ onMounted(load)
                   <el-input v-model="row.draft.versus.cue" placeholder="出场时机" style="width: 140px;" />
                 </div>
               </el-form-item>
+            </template>
+
+            <template v-if="row.draft.type === 'diagram'">
+              <el-form-item label="插画描述">
+                <el-input v-model="row.draft.art_prompt" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }"
+                          placeholder="画什么结构、什么视角、各部分的位置;不用写风格和文字" />
+              </el-form-item>
+              <el-form-item v-for="(m, i) in (row.draft.marks as any[])" :key="i" :label="`标注 ${i + 1}`">
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; width: 100%;">
+                  <el-select v-model="m.kind" style="width: 170px;" @change="touch(row)">
+                    <el-option v-for="k in MARK_KINDS" :key="k.value" :label="k.label" :value="k.value" />
+                  </el-select>
+                  <el-input v-if="m.kind === 'arrow' || m.kind === 'flow'" v-model="m.from_target" placeholder="起点结构" style="width: 120px;" />
+                  <el-input v-model="m.target" :placeholder="m.kind === 'arrow' || m.kind === 'flow' ? '终点结构' : '图中的结构'" style="width: 120px;" />
+                  <el-input v-if="m.kind !== 'zoom'" v-model="m.text" placeholder="标签文字" style="width: 120px;" />
+                  <el-input v-model="m.cue" placeholder="出场时机" style="width: 130px;" />
+                  <el-tag v-if="m.at" size="small" type="success">已定位</el-tag>
+                  <el-tag v-else-if="row.draft.art" size="small" type="info">保存后定位</el-tag>
+                  <el-button text type="danger" @click="row.draft.marks.splice(i, 1); touch(row)">删除</el-button>
+                </div>
+              </el-form-item>
+              <el-form-item>
+                <el-button text type="primary" @click="row.draft.marks.push({ kind: 'point', target: '', text: '', cue: '' }); touch(row)">+ 加一个标注</el-button>
+                <div style="flex: 1;" />
+                <el-button size="small" :loading="row.drawing" @click="drawArt(row, true)">
+                  {{ row.draft.art ? '重画插画' : '生成插画' }}
+                </el-button>
+              </el-form-item>
+              <div style="color: #909399; font-size: 12px; margin: -6px 0 8px 72px;">
+                结构名要写成图里看得见的东西,如"垂体""生长板";保存时会自动在图上找到位置。重画插画约 20 秒、一毛多钱。
+              </div>
             </template>
 
             <template v-if="row.draft.type === 'bullets'">

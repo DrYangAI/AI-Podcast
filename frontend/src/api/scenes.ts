@@ -1,6 +1,6 @@
 import apiClient from './client'
 
-export type SceneType = 'slide' | 'title' | 'compare' | 'bars' | 'stat' | 'bullets'
+export type SceneType = 'slide' | 'title' | 'compare' | 'bars' | 'stat' | 'bullets' | 'diagram'
 
 // 分镜内容随模板不同字段不同,这里保持宽松类型,由编辑器按 type 渲染表单
 export type Scene = { type: SceneType; [key: string]: any }
@@ -27,6 +27,12 @@ export const scenesApi = {
   plan(projectId: string, overwrite: boolean) {
     return apiClient.post<{ segments: number; changed: number; animated: number }>(
       `/projects/${projectId}/scenes/plan`, { overwrite }, { timeout: 300000 },
+    )
+  },
+  // 机制图解:regenerateImage=true 重画插画,false 只重新定位标注
+  art(projectId: string, segmentId: string, regenerateImage: boolean) {
+    return apiClient.post<{ scene: Scene }>(
+      `/projects/${projectId}/segments/${segmentId}/scene/art`, { regenerate_image: regenerateImage }, { timeout: 180000 },
     )
   },
   preview(projectId: string, segmentId: string) {

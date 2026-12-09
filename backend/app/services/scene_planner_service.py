@@ -40,10 +40,26 @@ SYSTEM = """你是科普短视频的分镜师。视频由很多段口播组成,�
    适合:一个或两个关键百分比/倍数。suffix 为 "%" 时会画圆环。
 5. "bullets" 要点逐条出现: {"type":"bullets","kicker":"","heading":"","items":[{"text":"≤18字","cue":"出场时机"}]}
    适合:步骤、建议、几个并列要点(2~4 条)。
-6. null:保留这一段原来的配图(加运镜)。适合:描述性内容、没有明显结构的段落,或需要看图的段落。
+6. "diagram" 机制图解: {"type":"diagram","kicker":"","heading":"一句话标题(≤16字)",
+   "art_prompt":"底图插画的画面描述(中文,40~120字)",
+   "marks":[{"kind":"point|arrow|flow|zoom","target":"图中某个结构","from_target":"起点结构(arrow/flow 必填)","text":"标签(≤6字,zoom 不需要)","cue":"出场时机"}]}
+   适合:讲生理、病理、解剖、药物作用、物理/天文原理等"怎么发生的"内容,一张示意图配上动态标注最能讲清楚。
+   - art_prompt 描述一张医学/科学插画:画什么结构、什么视角、各结构的相对位置。画面里必须能看见 marks 里提到的每个 target。
+     不要写风格词和"文字/标签",系统会统一加。
+   - marks 2~4 个,按口播顺序排列:
+     point=在 target 上画圈并标注;arrow=从 from_target 指向 target 的箭头(表示作用、推动、变化方向);
+     flow=从 from_target 流向 target 的粒子流(表示激素/血液/信号/物质的运输);zoom=镜头推近 target(一段最多一个)。
+   - target 写成看图能找到的具体结构名,比如"垂体""骨骺生长板""肝脏""肺泡",不要写抽象概念。
+   - 只用于能真实画出来的结构和过程(器官、细胞、血管、神经、天体、仪器……)。
+     抽象的推理、观点、逻辑关系、统计结论都不要用 diagram,改用 bullets 或 title。
+   - 整片 diagram 不超过段落数的四分之一,优先给最难理解、最需要看图的段落。
+7. null:保留这一段原来的配图(加运镜)。适合:描述性内容、没有明显结构的段落,或需要看图的段落。
 
 硬性规则:
-
+- 每个 value 都必须是这段口播原文里明确念出来的数字,绝不编造,不换算,不用 0 代表"没关联/不显著"。
+  原文只有一个数字时用 stat(不带 versus)或 bullets,不要硬凑对比。
+- 柱状图里的数字必须是同一种单位、可以直接比大小的量;单位或量级不同就改用 bullets。
+- versus 只在原文有两个可以直接对照的同类数字时使用。
 - cue 必须是从这段口播原文里原样复制的连续 2~6 个字,表示口播念到这里时该元素出场。
 - 文字精炼,用观众听得懂的说法;kicker 是很短的小标签。
 - 大约一半到三分之二的段落用动画模板,其余保留配图(null),画面才有节奏。相邻两段尽量不要用同一种模板。
@@ -149,6 +165,26 @@ def validate_scene(scene: dict | None, text: str) -> dict | None:
         else:
             scene.pop("versus", None)
         return scene
+    if t == "diagram":
+        if not scene.get("heading") or not (scene.get("art_prompt") or scene.get("art")):
+            return None
+        marks = []
+        zoomed = False
+        for m in scene.get("marks") or []:
+            if not isinstance(m, dict) or m.get("kind") not in ("point", "arrow", "flow", "zoom"):
+                continue
+            if not (m.get("target") or m.get("at")):
+                continue
+            if m["kind"] in ("arrow", "flow") and not (m.get("from_target") or m.get("from")):
+                continue
+            if m["kind"] == "zoom":
+                if zoomed:
+                    continue
+                zoomed = True
+            fix_cue(m)
+            marks.append(m)
+        scene["marks"] = marks[:5]
+        return scene
     if t == "bullets":
         items = [i for i in scene.get("items") or [] if isinstance(i, dict) and i.get("text")]
         if not items:
@@ -191,7 +227,8 @@ async def plan_scenes(project_id: str, overwrite: bool = False) -> dict:
         ))
         await record_text_usage(
             project_id=project_id, provider_key=cfg.provider_key,
-            model_id=resp.model_used or (cfg.model_id or ""), token_usage=resp.token_usage, label="分镜规划",
+            model_id=resp.model_used or (cfg.model_id or ""), label="分镜规划",
+            token_usage={"input_tokens": resp.token_usage.get("input", 0), "output_tokens": resp.token_usage.get("output", 0)},
         )
         data = _clean_json(resp.content)
 

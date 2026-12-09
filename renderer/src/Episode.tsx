@@ -4,6 +4,7 @@ import { Karaoke } from "./Karaoke";
 import { BarsScene } from "./scenes/BarsScene";
 import { BulletsScene } from "./scenes/BulletsScene";
 import { CompareScene } from "./scenes/CompareScene";
+import { DiagramScene } from "./scenes/DiagramScene";
 import { SlideScene } from "./scenes/SlideScene";
 import { StatScene } from "./scenes/StatScene";
 import { TitleScene } from "./scenes/TitleScene";
@@ -44,6 +45,8 @@ const SceneView: React.FC<{ seg: Segment }> = ({ seg }) => {
       return <BulletsScene scene={scene} text={text} duration={duration} />;
     case "stat":
       return <StatScene scene={scene} text={text} duration={duration} />;
+    case "diagram":
+      return <DiagramScene scene={scene} text={text} duration={duration} />;
   }
 };
 
