@@ -27,13 +27,13 @@ export const Stage: React.FC<{ children: React.ReactNode; bg?: string }> = ({ ch
 };
 
 // 左上角的小标 + 大标题,依次滑入
-export const Heading: React.FC<{ kicker?: string; heading: string }> = ({ kicker, heading }) => {
+export const Heading: React.FC<{ kicker?: string; heading: string; left?: number }> = ({ kicker, heading, left = 110 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const k = fadeIn(frame, 0, 10);
   const h = pop(frame, fps, 4);
   return (
-    <div style={{ position: "absolute", left: 110, top: 70, right: 110 }}>
+    <div style={{ position: "absolute", left, top: 70, right: 110 }}>
       {kicker ? (
         <div
           style={{

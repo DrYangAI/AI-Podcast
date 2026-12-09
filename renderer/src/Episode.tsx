@@ -8,9 +8,10 @@ import { SlideScene } from "./scenes/SlideScene";
 import { StatScene } from "./scenes/StatScene";
 import { TitleScene } from "./scenes/TitleScene";
 import { growthScenes } from "./custom/growth";
+import { growthArtScenes } from "./custom/growthArt";
 import type { EpisodeProps, Segment } from "./types";
 
-const customScenes = { ...growthScenes };
+const customScenes: Record<string, React.FC<{ text: string; duration: number }>> = { ...growthScenes, ...growthArtScenes };
 
 // 每段的起止帧:按累计时长取整,避免几十段累积出误差导致画面和配音错位
 export function segmentFrames(segments: Segment[], fps: number) {
