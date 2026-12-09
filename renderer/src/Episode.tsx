@@ -7,7 +7,10 @@ import { CompareScene } from "./scenes/CompareScene";
 import { SlideScene } from "./scenes/SlideScene";
 import { StatScene } from "./scenes/StatScene";
 import { TitleScene } from "./scenes/TitleScene";
+import { growthScenes } from "./custom/growth";
 import type { EpisodeProps, Segment } from "./types";
+
+const customScenes = { ...growthScenes };
 
 // 每段的起止帧:按累计时长取整,避免几十段累积出误差导致画面和配音错位
 export function segmentFrames(segments: Segment[], fps: number) {
@@ -23,6 +26,11 @@ export function segmentFrames(segments: Segment[], fps: number) {
 const SceneView: React.FC<{ seg: Segment }> = ({ seg }) => {
   const { scene, text, duration } = seg;
   switch (scene.type) {
+    case "custom": {
+      const C = customScenes[scene.name];
+      if (!C) throw new Error(`未注册的定制动画: ${scene.name}`);
+      return <C text={text} duration={duration} />;
+    }
     case "slide":
       return <SlideScene scene={scene} />;
     case "title":

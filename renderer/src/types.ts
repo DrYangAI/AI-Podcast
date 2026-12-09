@@ -67,7 +67,11 @@ export type StatScene = {
   versus?: { value: number; suffix: string; caption: string; color?: string; cue?: string };
 };
 
+// 定制机制动画:name 对应 src/custom/ 里注册的组件
+export type CustomScene = { type: "custom"; name: string };
+
 export type Scene =
+  | CustomScene
   | SlideScene
   | TitleScene
   | CompareScene
