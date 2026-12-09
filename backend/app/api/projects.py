@@ -34,6 +34,7 @@ from ..schemas.prompt_template import (
     ResolvedPromptConfig as ResolvedPromptConfigSchema,
 )
 
+from ..services.pipeline_steps import sync_pipeline_steps
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
@@ -230,6 +231,7 @@ async def import_ppt_project(
 @router.get("/{project_id}", response_model=ProjectDetailResponse)
 async def get_project(project_id: str, db: AsyncSession = Depends(get_db)):
     """Get project detail with all related data."""
+    await sync_pipeline_steps(db, project_id)
     result = await db.execute(
         select(Project)
         .where(Project.id == project_id)
@@ -275,6 +277,11 @@ async def update_project(project_id: str, data: ProjectUpdate, db: AsyncSession 
                 # 禁用：标记为 skipped（除非正在运行）
                 if portrait_step.status not in ("in_progress",):
                     portrait_step.status = "skipped"
+
+    # 切换成片引擎时,同步"分镜规划"步骤是否跳过
+    if "video_template" in update_fields:
+        await db.flush()
+        await sync_pipeline_steps(db, project_id)
 
     # 当更新了图片宽高时，自动同步 aspect_ratio
     if "image_width" in update_fields or "image_height" in update_fields:

@@ -67,6 +67,25 @@ export type StatScene = {
   versus?: { value: number; suffix: string; caption: string; color?: string; cue?: string };
 };
 
+// 机制图解:AI 插画底图 + 按口播节奏出现的标注。坐标是 0~1 的相对位置
+export type DiagramMark = {
+  kind: "point" | "arrow" | "flow" | "zoom";
+  text?: string;
+  cue?: string;
+  at?: [number, number]; // point/zoom 的位置;arrow/flow 的终点
+  from?: [number, number]; // arrow/flow 的起点
+  color?: string;
+  scale?: number; // zoom 推近倍数
+};
+
+export type DiagramScene = {
+  type: "diagram";
+  kicker?: string;
+  heading: string;
+  art?: string; // 相对 backend/data 的底图路径
+  marks: DiagramMark[];
+};
+
 // 定制机制动画:name 对应 src/custom/ 里注册的组件
 export type CustomScene = { type: "custom"; name: string };
 
@@ -77,7 +96,8 @@ export type Scene =
   | CompareScene
   | BarsScene
   | BulletsScene
-  | StatScene;
+  | StatScene
+  | DiagramScene;
 
 export type Segment = {
   text: string; // 口播原文(字幕用)

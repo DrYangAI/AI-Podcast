@@ -33,6 +33,7 @@ SCENE_TYPES: dict[str, str] = {
     "bars": "柱状图",
     "stat": "关键数字(圆环)",
     "bullets": "要点逐条出现",
+    "diagram": "机制图解(插画 + 动态标注)",
 }
 
 

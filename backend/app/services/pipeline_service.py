@@ -19,6 +19,7 @@ from .audio_service import AudioService
 from .video_service import VideoService
 from .portrait_service import PortraitCompositeService
 from .publish_service import PublishService
+from .pipeline_steps import SCENE_STEP, scene_step_applies, sync_pipeline_steps
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,7 @@ class PipelineService:
         "image_generation": "_run_image_generation",
         "script_generation": "_run_script_generation",
         "tts_audio": "_run_tts_audio",
+        "scene_planning": "_run_scene_planning",
         "video_composition": "_run_video_composition",
         "portrait_composite": "_run_portrait_composite",
         "publish_copy": "_run_publish_copy",
@@ -41,9 +43,8 @@ class PipelineService:
                             provider_overrides: dict[str, str] | None = None):
         """Run the full pipeline or from a specific step."""
         async with async_session_factory() as db:
-            # 确保旧项目有 portrait_composite 和 publish_copy 步骤
-            await self._ensure_portrait_step(db, project_id)
-            await self._ensure_publish_step(db, project_id)
+            # 旧项目补齐新增的步骤并按顺序重排
+            await sync_pipeline_steps(db, project_id)
 
             steps = await self._get_steps(db, project_id)
             if not steps:
@@ -78,6 +79,17 @@ class PipelineService:
                     continue
                 if is_ppt and step.step_name in ppt_prefilled:
                     continue
+
+                # 分镜规划只在动画引擎下运行
+                if step.step_name == SCENE_STEP:
+                    async with async_session_factory() as db_check:
+                        proj = await db_check.get(Project, project_id)
+                        if not scene_step_applies(proj):
+                            step_ref = await self._get_step(db_check, project_id, SCENE_STEP)
+                            if step_ref and step_ref.status != "completed":
+                                step_ref.status = "skipped"
+                                await db_check.commit()
+                            continue
 
                 # 竖屏合成步骤：检查是否启用
                 if step.step_name == "portrait_composite":
@@ -178,6 +190,15 @@ class PipelineService:
         service = AudioService()
         await service.generate_tts(project_id, provider_overrides)
 
+    async def _run_scene_planning(self, project_id: str,
+                                   provider_overrides: dict[str, str] | None = None):
+        # 只补还没有分镜的段落,保留用户在分镜页手动改过的内容
+        from .scene_art_service import ensure_project_art
+        from .scene_planner_service import plan_scenes
+        await plan_scenes(project_id, overwrite=False)
+        # 机制图解段落:生成插画底图并自动定位标注
+        await ensure_project_art(project_id)
+
     async def _run_video_composition(self, project_id: str,
                                       provider_overrides: dict[str, str] | None = None):
         service = VideoService()
@@ -192,34 +213,6 @@ class PipelineService:
                                   provider_overrides: dict[str, str] | None = None):
         service = PublishService()
         await service.generate_publish_assets(project_id, provider_overrides)
-
-    async def _ensure_portrait_step(self, db: AsyncSession, project_id: str):
-        """确保旧项目也有 portrait_composite 步骤（向后兼容）。"""
-        steps = await self._get_steps(db, project_id)
-        step_names = {s.step_name for s in steps}
-        if "portrait_composite" not in step_names:
-            new_step = PipelineStep(
-                project_id=project_id,
-                step_name="portrait_composite",
-                step_order=7,
-                status="pending",
-            )
-            db.add(new_step)
-            await db.commit()
-
-    async def _ensure_publish_step(self, db: AsyncSession, project_id: str):
-        """确保旧项目也有 publish_copy 步骤（向后兼容）。"""
-        steps = await self._get_steps(db, project_id)
-        step_names = {s.step_name for s in steps}
-        if "publish_copy" not in step_names:
-            new_step = PipelineStep(
-                project_id=project_id,
-                step_name="publish_copy",
-                step_order=8,
-                status="pending",
-            )
-            db.add(new_step)
-            await db.commit()
 
     async def _get_steps(self, db: AsyncSession, project_id: str) -> list[PipelineStep]:
         result = await db.execute(
