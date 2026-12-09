@@ -14,7 +14,7 @@ from ..database import get_db
 from ..models import ImageAsset, Project, Segment
 from ..services import remotion_service
 from ..services.scene_art_service import ensure_project_art, make_art
-from ..services.scene_planner_service import plan_scenes
+from ..services.scene_planner_service import illustrate_segment, plan_scenes
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -88,6 +88,18 @@ async def plan(project_id: str, payload: PlanPayload):
     except Exception as e:  # noqa: BLE001
         result["art_error"] = str(e)
     return result
+
+
+@router.post("/projects/{project_id}/segments/{segment_id}/scene/illustrate")
+async def illustrate(project_id: str, segment_id: str):
+    """让 AI 把这一段改成插画图解并直接画出来"""
+    try:
+        scene = await illustrate_segment(project_id, segment_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"插画生成失败:{e}")
+    return {"scene": scene}
 
 
 class ArtPayload(BaseModel):

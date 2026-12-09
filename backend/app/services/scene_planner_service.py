@@ -40,19 +40,24 @@ SYSTEM = """你是科普短视频的分镜师。视频由很多段口播组成,�
    适合:一个或两个关键百分比/倍数。suffix 为 "%" 时会画圆环。
 5. "bullets" 要点逐条出现: {"type":"bullets","kicker":"","heading":"","items":[{"text":"≤18字","cue":"出场时机"}]}
    适合:步骤、建议、几个并列要点(2~4 条)。
-6. "diagram" 机制图解: {"type":"diagram","kicker":"","heading":"一句话标题(≤16字)",
+6. "diagram" AI 插画图解: {"type":"diagram","kicker":"","heading":"一句话标题(≤16字)",
    "art_prompt":"底图插画的画面描述(中文,40~120字)",
-   "marks":[{"kind":"point|arrow|flow|zoom","target":"图中某个结构","from_target":"起点结构(arrow/flow 必填)","text":"标签(≤6字,zoom 不需要)","cue":"出场时机"}]}
-   适合:讲生理、病理、解剖、药物作用、物理/天文原理等"怎么发生的"内容,一张示意图配上动态标注最能讲清楚。
+   "marks":[{"kind":"point|arrow|flow|zoom","target":"图中某个结构","from_target":"起点结构(arrow/flow 必填)","text":"标签(≤10字,zoom 不需要)","cue":"出场时机"}]}
+   适合:需要"看到"才更容易懂的段落——
+     a) 机制和过程:生理、病理、药物作用、物理/天文原理等"怎么发生的";
+     b) 身体部位和结构:讲到某个器官、骨骼、组织,或某个部位受到影响(例如"骨髓剂量""拍的是手掌和手腕");
+     c) 检查和操作场景:某种检查/治疗是怎么做的、照的是哪里(例如"孩子做头颅 CT""拍胸片")。
+   段落里有数字时也可以用:把关键数字写进标签,比如 {"kind":"point","target":"骨髓","text":"骨髓 9.8 毫戈瑞"}。
    - art_prompt 描述一张医学/科学插画:画什么结构、什么视角、各结构的相对位置。画面里必须能看见 marks 里提到的每个 target。
      不要写风格词和"文字/标签",系统会统一加。
    - marks 2~4 个,按口播顺序排列:
      point=在 target 上画圈并标注;arrow=从 from_target 指向 target 的箭头(表示作用、推动、变化方向);
      flow=从 from_target 流向 target 的粒子流(表示激素/血液/信号/物质的运输);zoom=镜头推近 target(一段最多一个)。
    - target 写成看图能找到的具体结构名,比如"垂体""骨骺生长板""肝脏""肺泡",不要写抽象概念。
-   - 只用于能真实画出来的结构和过程(器官、细胞、血管、神经、天体、仪器……)。
-     抽象的推理、观点、逻辑关系、统计结论都不要用 diagram,改用 bullets 或 title。
-   - 整片 diagram 不超过段落数的四分之一,优先给最难理解、最需要看图的段落。
+   - 只用于能真实画出来的东西(器官、骨骼、细胞、血管、神经、检查设备和场景、天体……)。
+     抽象的推理、观点、建议、纯统计比较不要用 diagram,改用 bullets、bars 或 title。
+   - 数量要求:每期必须有 2~4 段 diagram(全片少于 8 段时 1~2 段),不能一段都没有。
+     从上面 a/b/c 三类里挑最需要看图的段落;同一个部位或结构不要连续画两次。
 7. null:保留这一段原来的配图(加运镜)。适合:描述性内容、没有明显结构的段落,或需要看图的段落。
 
 硬性规则:
@@ -181,6 +186,10 @@ def validate_scene(scene: dict | None, text: str) -> dict | None:
                 if zoomed:
                     continue
                 zoomed = True
+            # 标签里的数字也必须是口播念过的,否则只保留圈注不写字
+            label = str(m.get("text") or "")
+            if any(not said_ok(float(n)) for n in re.findall(r"\d+(?:\.\d+)?", label)):
+                m.pop("text", None)
             fix_cue(m)
             marks.append(m)
         scene["marks"] = marks[:5]
@@ -243,3 +252,48 @@ async def plan_scenes(project_id: str, overwrite: bool = False) -> dict:
             animated += 1 if scene else 0
         await db.commit()
         return {"segments": len(segs), "changed": changed, "animated": animated}
+
+
+ILLUSTRATE = """把下面这段口播做成一个 "diagram"(AI 插画图解)分镜。
+要求同上面 diagram 的说明:art_prompt 描述一张能看懂这段内容的插画,marks 2~4 个,target 必须是图里画得出来的具体结构或物体,
+标签里的数字必须是口播原文念到的。只输出 JSON:{"scene":{...}}"""
+
+
+async def illustrate_segment(project_id: str, segment_id: str) -> dict:
+    """让 AI 把指定段落改成插画图解,并生成插画"""
+    from .scene_art_service import make_art
+    from .script_service import ScriptService
+
+    async with async_session_factory() as db:
+        project = await db.get(Project, project_id)
+        seg = await db.get(Segment, segment_id)
+        if not project or not seg or seg.project_id != project_id:
+            raise ValueError("段落不存在")
+        text = seg.script_text or seg.content or ""
+        cfg = await ScriptService()._get_provider(db, "text")
+        if not cfg:
+            raise ValueError("没有可用的文本模型")
+        provider = ProviderRegistry.instantiate(
+            provider_type=ProviderType.TEXT, key=cfg.provider_key, api_key=cfg.api_key or "",
+            api_base_url=cfg.api_base_url or "", model_id=cfg.model_id or "",
+            config=json.loads(cfg.config_json) if cfg.config_json else None,
+        )
+        resp = await provider.generate(TextGenerationRequest(
+            prompt=f"视频主题:{project.title}\n\n{ILLUSTRATE}\n\n口播:{text}",
+            system_prompt=SYSTEM, max_tokens=1500, temperature=0.4,
+        ))
+        await record_text_usage(
+            project_id=project_id, provider_key=cfg.provider_key,
+            model_id=resp.model_used or (cfg.model_id or ""), label="插画分镜",
+            token_usage={"input_tokens": resp.token_usage.get("input", 0), "output_tokens": resp.token_usage.get("output", 0)},
+        )
+        data = _clean_json(resp.content)
+        raw = data.get("scene", data)
+        if isinstance(raw, dict):
+            raw["type"] = "diagram"
+        scene = validate_scene(raw, text)
+        if not scene:
+            raise ValueError("AI 没能为这一段设计出插画,可以手动填写插画描述")
+        seg.scene_json = json.dumps(scene, ensure_ascii=False)
+        await db.commit()
+    return await make_art(project_id, segment_id)

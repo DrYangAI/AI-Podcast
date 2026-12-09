@@ -17,7 +17,7 @@ const TYPES: { type: SceneType; label: string }[] = [
   { type: 'bars', label: '柱状图' },
   { type: 'stat', label: '关键数字(圆环)' },
   { type: 'bullets', label: '要点逐条出现' },
-  { type: 'diagram', label: '机制图解(插画 + 动态标注)' },
+  { type: 'diagram', label: 'AI 插画图解(插画 + 动态标注)' },
 ]
 const MARK_KINDS = [
   { value: 'point', label: '圈出并标注' },
@@ -137,6 +137,21 @@ async function drawArt(row: Row, regenerate: boolean) {
   }
 }
 
+async function illustrate(row: Row) {
+  row.drawing = true
+  try {
+    const { data } = await scenesApi.illustrate(projectId.value, row.id)
+    row.scene = data.scene
+    row.draft = JSON.parse(JSON.stringify(data.scene))
+    row.dirty = false
+    await preview(row)
+  } catch (e: any) {
+    ElMessage.error(e?.response?.data?.detail || 'AI 插画失败')
+  } finally {
+    row.drawing = false
+  }
+}
+
 async function resetToImage(row: Row) {
   row.draft = blank('slide', row.text)
   await scenesApi.save(projectId.value, row.id, null)
@@ -249,6 +264,8 @@ onMounted(load)
             <el-tag v-if="row.scene && row.scene.type !== 'slide'" type="success" size="small">动画</el-tag>
             <el-tag v-if="row.dirty" type="warning" size="small">未保存</el-tag>
             <div style="flex: 1;" />
+            <el-button size="small" text type="primary" :loading="row.drawing" @click="illustrate(row)"
+                       v-if="row.draft.type !== 'diagram'">改成 AI 插画</el-button>
             <el-button size="small" text @click="resetToImage(row)" v-if="row.scene">恢复配图</el-button>
             <el-button size="small" type="primary" :disabled="!row.dirty" :loading="row.saving" @click="save(row)">保存并预览</el-button>
           </div>

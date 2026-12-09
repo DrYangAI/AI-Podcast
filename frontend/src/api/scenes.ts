@@ -35,6 +35,12 @@ export const scenesApi = {
       `/projects/${projectId}/segments/${segmentId}/scene/art`, { regenerate_image: regenerateImage }, { timeout: 180000 },
     )
   },
+  // 让 AI 把这一段改成插画图解并直接画出来
+  illustrate(projectId: string, segmentId: string) {
+    return apiClient.post<{ scene: Scene }>(
+      `/projects/${projectId}/segments/${segmentId}/scene/illustrate`, {}, { timeout: 180000 },
+    )
+  },
   preview(projectId: string, segmentId: string) {
     return apiClient.post<{ url: string }>(
       `/projects/${projectId}/segments/${segmentId}/scene/preview`, {}, { timeout: 120000 },
