@@ -1,0 +1,97 @@
+{
+  "_说明": "样片用的分镜:按段落序号(从 0 开始)指定画面模板。没写的段落默认用原 PPT 图片 + 运镜。这份是手写的,以后由 AI 在写口播稿时生成。",
+  "0": { "type": "title", "kicker": "儿童影像科普", "title": "孩子拍片，辐射有多大？", "subtitle": "用一项 27.9 万名儿童的研究讲清楚" },
+  "1": {
+    "type": "compare", "kicker": "先看一个反差", "heading": "同样叫“拍片”，剂量能差上万倍",
+    "left": { "label": "一张手腕片", "value": 0.1, "decimals": 1, "unit": "微西弗", "color": "#2BAE66" },
+    "right": { "label": "一次头颅 CT", "value": 2.9, "decimals": 1, "unit": "毫西弗", "color": "#C8412E" },
+    "cue": "头颅CT平均", "footnote": "1 毫西弗 = 1000 微西弗，两者相差约 2.9 万倍"
+  },
+  "2": {
+    "type": "bullets", "kicker": "数据来源", "heading": "这些数字从哪来",
+    "items": [
+      { "text": "2025 年《儿科杂志·临床实践》", "cue": "2025" },
+      { "text": "约 27.9 万名孩子", "cue": "27.9" },
+      { "text": "83.5 万次影像检查", "cue": "83.5" },
+      { "text": "2012—2017 年 · 美国 6 个医疗系统", "cue": "时间是" }
+    ]
+  },
+  "3": {
+    "type": "bullets", "kicker": "两个关键词", "heading": "先认识两个词",
+    "items": [
+      { "text": "有效剂量：全身折算的“总账”，单位 西弗", "cue": "有效剂量" },
+      { "text": "1 毫西弗 = 1000 微西弗", "cue": "1毫西弗" },
+      { "text": "器官剂量：某个器官受的照射，单位 戈瑞", "cue": "器官剂量" }
+    ]
+  },
+  "4": { "type": "stat", "kicker": "X 光片", "heading": "做得最多，辐射却很少", "value": 6, "suffix": "%", "caption": "所有 X 光片占辐射总量", "color": "#2BAE66" },
+  "5": {
+    "type": "stat", "kicker": "CT", "heading": "次数很少，辐射占大头",
+    "value": 4, "suffix": "%", "caption": "CT 占检查次数", "color": "#5B6B80",
+    "versus": { "value": 80, "suffix": "%", "caption": "CT 占辐射总量", "color": "#C8412E", "cue": "却贡献" }
+  },
+  "6": { "type": "slide", "image": "images/de9049c737794d8c88627234d4d1be4f/slide_006.png", "motion": "zoom-in" },
+  "7": {
+    "type": "bars", "kicker": "X 光片 · 四肢", "heading": "四肢片：剂量都非常低", "unit": "微西弗", "decimals": 1,
+    "items": [
+      { "label": "手腕片", "value": 0.1, "cue": "手腕片" },
+      { "label": "脚踝片", "value": 0.2, "cue": "脚踝片" },
+      { "label": "手肘片", "value": 0.3, "cue": "手肘片" }
+    ],
+    "footnote": "单位是微西弗，只有毫西弗的千分之一"
+  },
+  "8": {
+    "type": "bars", "kicker": "X 光片 · 胸部", "heading": "胸片会高一些", "unit": "微西弗", "decimals": 1,
+    "items": [
+      { "label": "正位 + 侧位", "value": 13.6, "cue": "正位加侧位" },
+      { "label": "只拍正位", "value": 6.0, "cue": "只拍一张" }
+    ],
+    "highlight": 0
+  },
+  "9": {
+    "type": "bars", "kicker": "X 光片 · 躯干", "heading": "越靠近躯干、范围越大，剂量越高", "unit": "微西弗", "decimals": 1,
+    "items": [
+      { "label": "腹部平片", "value": 29.5, "cue": "腹部平片" },
+      { "label": "腰椎片", "value": 44.9, "cue": "腰椎片" },
+      { "label": "全脊柱片", "value": 91.5, "cue": "全脊柱片" }
+    ],
+    "highlight": 2
+  },
+  "11": {
+    "type": "stat", "kicker": "CT", "heading": "孩子做得最多的是头颅 CT",
+    "value": 44, "suffix": "%", "caption": "占全部 CT", "color": "#1E3250",
+    "versus": { "value": 76, "suffix": "%", "caption": "1 岁以下宝宝的 CT 中", "color": "#C8412E", "cue": "1岁以下" }
+  },
+  "12": {
+    "type": "bars", "kicker": "头颅 CT · 器官剂量", "heading": "一次头颅 CT，各器官受多少照射", "unit": "毫戈瑞", "decimals": 1,
+    "items": [
+      { "label": "骨髓", "value": 9.8, "cue": "骨髓剂量" },
+      { "label": "大脑", "value": 39, "cue": "大脑剂量" },
+      { "label": "眼晶状体", "value": 41.7, "cue": "眼睛晶状体" }
+    ]
+  },
+  "13": {
+    "type": "compare", "kicker": "年龄越小越高", "heading": "头颅 CT 的骨髓剂量",
+    "left": { "label": "1 岁以下", "value": 14.1, "decimals": 1, "unit": "毫戈瑞", "color": "#C8412E" },
+    "right": { "label": "16–21 岁", "value": 4.9, "decimals": 1, "unit": "毫戈瑞", "color": "#2BAE66" },
+    "cue": "16到21岁", "footnote": "小宝宝对辐射更敏感，做 CT 更要慎重"
+  },
+  "16": { "type": "stat", "kicker": "直观比较", "heading": "一次 CT ≈ 350～400 张 X 光片", "value": 360, "suffix": "倍", "caption": "胸部 CT 是胸片的", "color": "#C8412E" },
+  "17": {
+    "type": "bullets", "kicker": "换个比法", "heading": "相当于多少天的天然本底辐射",
+    "items": [
+      { "text": "一张四肢片 ≈ 不到 3 小时", "cue": "四肢片" },
+      { "text": "一张胸片 ≈ 10 天", "cue": "一张胸片" },
+      { "text": "一次头颅 CT ≈ 7 个月", "cue": "一次头颅CT" }
+    ]
+  },
+  "20": {
+    "type": "bullets", "kicker": "给家长", "heading": "开单时可以问医生三个问题",
+    "items": [
+      { "text": "为什么要做这个检查？", "cue": "为什么要做" },
+      { "text": "不做会有什么影响？", "cue": "不做会" },
+      { "text": "有没有不用辐射的办法？", "cue": "有没有超声" }
+    ]
+  },
+  "21": { "type": "title", "kicker": "最后记住一句话", "title": "该拍的别怕，不该拍的别拍", "subtitle": "X 光片、骨龄片剂量很低；CT 用在真正需要的时候" }
+}
