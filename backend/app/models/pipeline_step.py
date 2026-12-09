@@ -39,6 +39,7 @@ class PipelineStep(Base):
         "image_generation",
         "script_generation",
         "tts_audio",
+        "scene_planning",
         "video_composition",
         "portrait_composite",
         "publish_copy",

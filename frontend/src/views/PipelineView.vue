@@ -23,6 +23,7 @@ const stepLabels: Record<string, string> = {
   image_generation: '图片生成',
   script_generation: '口播稿生成',
   tts_audio: '语音合成',
+  scene_planning: '分镜规划',
   video_composition: '视频合成',
   portrait_composite: '竖屏合成',
   publish_copy: '发布素材',
@@ -34,6 +35,7 @@ const stepRoutes: Record<string, string> = {
   image_generation: 'project-images',
   script_generation: 'project-script',
   tts_audio: 'project-audio',
+  scene_planning: 'project-scenes',
   video_composition: 'project-video',
   portrait_composite: 'project-video',
   publish_copy: 'project-publish',
@@ -213,6 +215,13 @@ async function togglePortraitComposite(enabled: boolean) {
               />
               <div v-if="step.step_name === 'portrait_composite'" style="margin-top: 4px;">
                 <el-text type="info" size="small">将 16:9 横屏视频合成为 9:16 竖屏，标题在上、字幕在下</el-text>
+              </div>
+              <div v-if="step.step_name === 'scene_planning'" style="margin-top: 4px;">
+                <el-text type="info" size="small">
+                  {{ store.currentProject?.video_template === 'remotion'
+                    ? 'AI 为每段挑选动画模板;已在"分镜"页改过的段落会保留'
+                    : '仅"动画引擎"项目需要,可在"分镜"页切换成片引擎' }}
+                </el-text>
               </div>
               <div v-if="step.step_name === 'publish_copy'" style="margin-top: 4px;">
                 <el-text type="info" size="small">生成视频号、小红书、抖音、腾讯视频、今日头条的封面和发布文案</el-text>
