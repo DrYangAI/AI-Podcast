@@ -49,6 +49,11 @@ const router = createRouter({
           component: () => import('../views/AudioManagerView.vue'),
         },
         {
+          path: 'scenes',
+          name: 'project-scenes',
+          component: () => import('../views/ScenesView.vue'),
+        },
+        {
           path: 'video',
           name: 'project-video',
           component: () => import('../views/VideoPreviewView.vue'),

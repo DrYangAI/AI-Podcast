@@ -89,7 +89,9 @@ async def preview(project_id: str, segment_id: str, db: AsyncSession = Depends(g
     if not project:
         raise HTTPException(404, "项目不存在")
     try:
-        props = await remotion_service.project_props(db, project)
+        # 和成片保持一致:开启竖屏合成时,横屏画面里不放字幕
+        subs = bool(project.subtitle_enabled) and not bool(project.portrait_composite_enabled)
+        props = await remotion_service.project_props(db, project, subtitles=subs)
     except ValueError as e:
         raise HTTPException(400, str(e))
     segs = (await db.execute(

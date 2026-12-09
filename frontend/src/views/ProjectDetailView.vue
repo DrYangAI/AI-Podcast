@@ -66,6 +66,7 @@ const tabs = [
   { name: 'project-images', label: '图片', icon: 'Picture' },
   { name: 'project-script', label: '口播稿', icon: 'Microphone' },
   { name: 'project-audio', label: '音频', icon: 'Headset' },
+  { name: 'project-scenes', label: '分镜', icon: 'Film' },
   { name: 'project-video', label: '视频', icon: 'VideoCamera' },
   { name: 'project-publish', label: '发布素材', icon: 'Promotion' },
   { name: 'project-prompts', label: '提示词', icon: 'EditPen' },
